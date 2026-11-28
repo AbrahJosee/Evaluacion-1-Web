@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import blogs from '../data/blogs.json';
-import productos from '../data/productos.json';
+import { useCatalogo } from '../contextos';
 import { minutosLectura } from '../formato';
 import Banner from './Banner';
 import Imagen from './Imagen';
@@ -15,11 +15,11 @@ const TEMAS = [
   'Ahorro energético',
 ];
 
-const masVendidos = ['SMT-001', 'LMP-001', 'EXT-003'].map((codigo) =>
-  productos.find((p) => p.codigo === codigo),
-);
-
 export default function Blogs() {
+  const { productos } = useCatalogo();
+  const masVendidos = ['SMT-001', 'LMP-001', 'EXT-003']
+    .map((codigo) => productos.find((p) => p.codigo === codigo))
+    .filter(Boolean);
   return (
     <>
       <Banner

@@ -1,15 +1,23 @@
-import productos from '../data/productos.json';
-import categorias from '../data/categorias.json';
-import usuarios from '../data/usuarios.json';
+import { useCatalogo } from '../contextos';
 import { formatCLP } from '../formato';
+import useDatos from '../useDatos';
 
+// Resumen para el administrador: catálogo (público) + usuarios y órdenes (privados).
 export default function Dashboard({ usuario, onIr }) {
+  const { productos, categorias } = useCatalogo();
+  const { datos: usuarios } = useDatos('/usuarios');
+  const { datos: ordenes } = useDatos('/ordenes');
+  const ventas = (ordenes ?? [])
+    .filter((o) => o.estado !== 'cancelada')
+    .reduce((total, o) => total + o.total, 0);
   const criticos = productos.filter((p) => p.stock <= p.stockCritico);
   const inventario = productos.reduce((total, p) => total + p.precio * p.stock, 0);
   const estadisticas = [
     ['Productos publicados', productos.length, 'bi-box-seam', 'primary'],
     ['Con stock crítico', criticos.length, 'bi-exclamation-triangle', 'danger'],
-    ['Usuarios registrados', usuarios.length, 'bi-people', 'success'],
+    ['Usuarios registrados', usuarios?.length ?? '—', 'bi-people', 'success'],
+    ['Órdenes', ordenes?.length ?? '—', 'bi-receipt', 'info'],
+    ['Ventas (sin canceladas)', formatCLP(ventas), 'bi-graph-up-arrow', 'warning'],
     ['Valor del inventario', formatCLP(inventario), 'bi-cash-stack', 'dark'],
   ];
 
@@ -20,7 +28,7 @@ export default function Dashboard({ usuario, onIr }) {
           <div>
             <h2 className="h4">¡Bienvenido, {usuario.nombre}!</h2>
             <p className="text-body-secondary mb-md-0">
-              Gestiona el catálogo de productos y los usuarios de Lumina Home.
+              Gestiona el catálogo, las órdenes y los usuarios de Lumina Home.
             </p>
           </div>
           <div className="d-flex flex-wrap gap-2">
@@ -42,7 +50,7 @@ export default function Dashboard({ usuario, onIr }) {
         </div>
       </div>
 
-      <div className="row row-cols-1 row-cols-sm-2 row-cols-xl-4 g-3 mb-4">
+      <div className="row row-cols-1 row-cols-sm-2 row-cols-xl-3 g-3 mb-4">
         {estadisticas.map(([etiqueta, valor, icono, color]) => (
           <div className="col" key={etiqueta}>
             <div className="card border-0 shadow-sm h-100">
@@ -69,7 +77,9 @@ export default function Dashboard({ usuario, onIr }) {
               <h3 className="h6 mb-4">Productos por categoría</h3>
               {categorias.map((c) => {
                 const cantidad = productos.filter((p) => p.categoria === c.id).length;
-                const porcentaje = Math.round((cantidad / productos.length) * 100);
+                const porcentaje = productos.length
+                  ? Math.round((cantidad / productos.length) * 100)
+                  : 0;
                 return (
                   <div className="mb-3" key={c.id}>
                     <div className="d-flex justify-content-between small mb-1">

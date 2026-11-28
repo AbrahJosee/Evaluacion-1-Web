@@ -1,5 +1,11 @@
 import { screen, cleanup, fireEvent, act } from '@testing-library/react';
-import { renderConRouter } from './utils';
+import {
+  esperarApi,
+  reiniciarSesion,
+  renderConRouter,
+  rutasLogin,
+  simularApi,
+} from './utils';
 import App from '../App';
 
 function badge() {
@@ -126,10 +132,16 @@ describe('Componente App', () => {
 
     expect(container.querySelector('.toast').classList.contains('show')).toBeFalse();
   });
+});
 
-  it('saluda al cliente y lo lleva al inicio después de iniciar sesión', () => {
-    spyOn(Storage.prototype, 'getItem').and.returnValue(null);
-    spyOn(Storage.prototype, 'setItem');
+describe('App con sesión', () => {
+  afterEach(() => {
+    cleanup();
+    reiniciarSesion();
+  });
+
+  it('saluda al cliente y lo lleva al inicio después de iniciar sesión', async () => {
+    simularApi(rutasLogin());
     const { container } = renderConRouter(<App />, '/login');
 
     fireEvent.change(document.getElementById('login-correo'), {
@@ -139,8 +151,17 @@ describe('Componente App', () => {
       target: { value: 'cliente123' },
     });
     fireEvent.submit(document.querySelector('form'));
+    await esperarApi();
 
     expect(document.querySelector('.hero-carousel')).not.toBeNull();
     expect(container.querySelector('.toast').textContent).toContain('¡Hola, Camila!');
+    expect(screen.getByText('Hola, Camila')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Panel/ })).toBeNull();
+  });
+
+  it('protege Mis pedidos: sin sesión manda al login', () => {
+    renderConRouter(<App />, '/mis-pedidos');
+
+    expect(screen.getByRole('heading', { name: 'Inicio de sesión' })).toBeTruthy();
   });
 });

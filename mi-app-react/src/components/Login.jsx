@@ -1,6 +1,7 @@
-import usuarios from '../data/usuarios.json';
+import { useState } from 'react';
+import { useSesion } from '../contextos';
 import useFormulario from '../useFormulario';
-import { errorCorreo, esPasswordValida } from '../validaciones';
+import { OBLIGATORIO, esCorreoValido } from '../validaciones';
 import Campo, { Feedback } from './Campo';
 import PanelAuth from './PanelAuth';
 
@@ -8,32 +9,41 @@ const INCORRECTO = 'Correo o contraseña incorrectos.';
 
 function validar({ correo, password }) {
   return {
-    correo: errorCorreo(correo),
-    password:
-      !esPasswordValida(password) && 'La contraseña debe tener entre 4 y 10 caracteres.',
+    correo: !correo.trim()
+      ? OBLIGATORIO
+      : !esCorreoValido(correo) && 'Ingresa un correo válido.',
+    // El largo 4-10 se exige al crear la contraseña, no al ingresar: el backend decide si es correcta.
+    password: !password && OBLIGATORIO,
   };
 }
 
 export default function Login({ onLogin }) {
   const { errores, setErrores, feedback, setFeedback, onBlur, onSubmit } =
     useFormulario(validar);
+  const { iniciarSesion, cerrarSesion } = useSesion();
+  const [enviando, setEnviando] = useState(false);
 
-  function entrar({ correo, password }) {
-    const usuario = usuarios.find(
-      (u) =>
-        u.correo.toLowerCase() === correo.trim().toLowerCase() && u.password === password,
-    );
-    if (!usuario) {
-      setErrores({ password: INCORRECTO });
-      setFeedback({ ok: false, texto: INCORRECTO });
-      return;
+  // POST /auth/login: el backend revisa la contraseña con BCrypt y devuelve los tokens JWT.
+  async function entrar({ correo, password }) {
+    setEnviando(true);
+    try {
+      const usuario = await iniciarSesion(correo.trim(), password);
+      if (onLogin(usuario) === false) {
+        await cerrarSesion();
+        setFeedback({ ok: false, texto: 'Tu perfil no tiene acceso a esta sección.' });
+        return;
+      }
+      setFeedback({ ok: true, texto: 'Inicio de sesión correcto.' });
+    } catch (error) {
+      if (error.status === 401) {
+        setErrores({ password: INCORRECTO });
+        setFeedback({ ok: false, texto: INCORRECTO });
+      } else {
+        setFeedback({ ok: false, texto: error.message });
+      }
+    } finally {
+      setEnviando(false);
     }
-    if (onLogin(usuario) === false) {
-      setFeedback({ ok: false, texto: 'Tu perfil no tiene acceso a esta sección.' });
-      return;
-    }
-    sessionStorage.setItem('lumina_usuario', JSON.stringify(usuario));
-    setFeedback({ ok: true, texto: 'Inicio de sesión correcto.' });
   }
 
   return (
@@ -66,7 +76,6 @@ export default function Login({ onLogin }) {
           maxLength={100}
           placeholder="tunombre@gmail.com"
           autoComplete="username"
-          hint="Solo @duoc.cl, @profesor.duoc.cl o @gmail.com."
           error={errores.correo}
         />
         <Campo
@@ -78,7 +87,14 @@ export default function Login({ onLogin }) {
           autoComplete="current-password"
           error={errores.password}
         />
-        <button type="submit" className="btn btn-primary btn-lg w-100">
+        <button
+          type="submit"
+          className="btn btn-primary btn-lg w-100"
+          disabled={enviando}
+        >
+          {enviando && (
+            <span className="spinner-border spinner-border-sm me-2" aria-hidden="true" />
+          )}
           Iniciar sesión
         </button>
         <p className="text-center small mt-3 mb-0">

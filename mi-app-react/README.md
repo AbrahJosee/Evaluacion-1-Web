@@ -4,23 +4,50 @@ Tienda online de lámparas, iluminación smart, iluminación exterior y adornos.
 
 La primera versión la hice con HTML, CSS y JavaScript normal, con una página .html por sección y el carrito manejado a mano con el DOM. Para esta entrega la pasé a React con Vite, le agregué Bootstrap para que sea responsiva y le hice pruebas unitarias con Jasmine y Karma. Traté de mantener el diseño que ya tenía (los colores dorados, las fuentes Jost e Inter, etc).
 
+## Backend
+
+Desde la Evaluación 3 la tienda ya no lee los JSON: todo viene del backend `lumina-backend` (Spring Boot + MongoDB + JWT) por la API `/api/v1`.
+
+1. Levantar el backend (puerto 8081). La primera vez carga solo los productos, categorías y usuarios.
+2. Copiar `.env.example` a `.env` si el backend está en otra URL (por defecto usa `http://localhost:8081/api/v1`).
+3. `npm install` y `npm run dev` (puerto 5173, que ya está permitido en el CORS del backend).
+
 ## Usuarios para probar
 
-Los usuarios están en `src/data/usuarios.json`:
+Los crea el backend la primera vez que arranca:
 
 - admin: ab.herreraa@duoc.cl / admin123
 - vendedor: matias.reyes@luminahome.cl / vendedor123
 - cliente: camila.ibanez@gmail.com / cliente123
 
-Si entras con el admin o el vendedor te manda al panel de administración (`/admin.html`). Si entras con el cliente vuelves al inicio. No es un login de verdad porque no hay backend, solo compara con el JSON y guarda la sesión en sessionStorage.
+Si entras con el admin o el vendedor te manda al panel de administración (`/admin.html`). Si entras con el cliente vuelves a donde estabas (por ejemplo, al carrito si ibas a pagar).
+
+## Sesión y roles
+
+- `src/api.js` es el cliente de la API. El login (`POST /auth/login`) devuelve un access token (15 min) y un refresh token (7 días).
+- El access token queda solo en memoria. El refresh token y los datos del usuario se guardan en sessionStorage (`lumina_sesion`), así la sesión **sobrevive a recargar la página** pero se cierra al cerrar la pestaña.
+- Al recargar, la primera llamada privada pide un access token nuevo con `POST /auth/refresh`. Si una llamada responde 401 (token vencido), se renueva una vez y se reintenta. Si varias llamadas lo necesitan a la vez, comparten una sola renovación (el backend rota el refresh token y no acepta el viejo dos veces).
+- Si el refresh también falla con 401, se cierra la sesión y la app vuelve al login.
+- `src/sesion.jsx` tiene el `SesionProvider` (usuario actual, iniciar y cerrar sesión) y `RutaPrivada`, que protege `/mis-pedidos`.
+- `src/catalogo.jsx` carga productos y categorías (`GET /productos` y `/categorias`, públicos) una vez para toda la app.
+
+Qué ve cada perfil en el panel (`src/admin/secciones.js`):
+
+| Perfil | Secciones | Puede modificar |
+|---|---|---|
+| Administrador | Dashboard, Productos, Órdenes, Categorías, Usuarios | Todo (CRUD y estado de las órdenes) |
+| Vendedor | Productos, Órdenes | Nada: solo lista y detalle |
+| Cliente | No entra al panel | Solo compra en la tienda y ve sus pedidos |
+
+El backend aplica las mismas reglas: aunque alguien llame a la API a mano, un vendedor recibe 403 si intenta crear, editar o borrar.
 
 ## Cómo está organizado
 
 - `index.html` y `admin.html` son las dos entradas. Las dos solo tienen un `<div id="root">` y React dibuja todo lo demás.
 - `src/App.jsx` es el componente principal. Ahí está el estado del carrito, la categoría elegida, el aviso (toast) y qué página se muestra.
 - `src/components/` tiene todos los componentes de la tienda (Header, Footer, Portada, Catalogo, Producto, Carrito, Login, etc).
-- `src/admin/` tiene el panel de administración (dashboard, tabla de productos y tabla de usuarios).
-- `src/data/` tiene los productos, categorías, blogs, regiones y usuarios en archivos JSON. Antes estaban en un `datos.js` como variables globales.
+- `src/admin/` tiene el panel de administración (dashboard y las tablas de productos, órdenes, categorías y usuarios).
+- `src/data/` tiene los blogs y las regiones/comunas, que no están en el backend. Los JSON de productos, categorías y usuarios quedan solo para las pruebas.
 - `src/test/` tiene las pruebas.
 - `validaciones.js`, `formato.js` y `useFormulario.js` son funciones que uso en varios lados (validar correos, formatear precios en pesos, manejar los errores de los formularios).
 
@@ -46,8 +73,8 @@ Los formularios (contacto, login y registro) validan con un hook que hice, `useF
 
 Las reglas son:
 
-- el correo solo puede ser @duoc.cl, @profesor.duoc.cl o @gmail.com
-- la contraseña debe tener entre 4 y 10 caracteres
+- en el registro y el contacto el correo solo puede ser @duoc.cl, @profesor.duoc.cl o @gmail.com (en el login se acepta cualquier correo válido, porque el admin puede crear cuentas internas como la del vendedor @luminahome.cl)
+- al crear una contraseña debe tener entre 4 y 10 caracteres (en el login solo es obligatoria; el backend decide si es correcta)
 - en el registro las contraseñas tienen que coincidir, la comuna depende de la región y hay que aceptar los términos
 
 ## Pruebas
@@ -59,32 +86,37 @@ Tuve algunos problemas con la configuración:
 2. Como el package.json tiene `"type": "module"`, webpack pedía poner la extensión en los imports. Lo arreglé con `fullySpecified: false`.
 3. Cuando cambié a React Router, las pruebas empezaron a fallar porque los `<Link>` necesitan estar dentro de un router. Hice una función `renderConRouter` en `src/test/utils.jsx` que envuelve el componente en un `MemoryRouter` (el router que se usa para pruebas).
 
-Son 67 pruebas en 10 archivos. Se prueban sobre todo cosas como:
+Son 96 pruebas en 12 archivos. Se prueban sobre todo cosas como:
 - que la tarjeta de producto muestre el nombre y el precio bien formateado, y que el botón Añadir llame a `onAgregar` con el código correcto
 - que el catálogo filtre por categoría, busque por texto, ordene por precio y pagine
 - que el carrito calcule bien el subtotal y no deje sumar más que el stock
 - que los formularios muestren los errores y acepten los datos correctos
 - que el carrusel avance solo
 - que el admin no deje entrar a un cliente
+- que el vendedor solo vea Productos y Órdenes y no tenga botones de crear, editar ni eliminar
+- que el cliente de la API renueve el token con el refresh, reintente después de un 401 y cierre la sesión si el refresh ya no sirve
+- que la sesión se recupere al recargar la página
+- que pagar mande `POST /ordenes` y muestre el error de stock del backend
 
 Para los mocks usé:
 - `jasmine.createSpy()` para las funciones que llegan por props, y así ver si el componente las llamó y con qué datos
 - `spyOn(Storage.prototype, ...)` para simular localStorage y sessionStorage (por ejemplo, para que la app parta con productos ya guardados en el carrito)
+- `spyOn(window, 'fetch')` para simular el backend. En `src/test/utils.jsx` está `simularApi`, que recibe las rutas (`'POST /auth/login'`, `'GET /ordenes'`, etc.) y lo que debe responder cada una
 - `jasmine.clock()` para adelantar el tiempo en el carrusel, el toast y la redirección del registro, y no tener que esperar de verdad
 
 Resultado de la última vez que lo corrí:
 
 ```
-TOTAL: 67 SUCCESS
+TOTAL: 96 SUCCESS
 
-Statements   : 93.78%
-Branches     : 90.65%
-Functions    : 91.7%
-Lines        : 93.75%
+Statements   : 92.25%
+Branches     : 84.82%
+Functions    : 90.25%
+Lines        : 92.64%
 ```
 
 Lo que tiene menos cobertura es `Catalogo.jsx` (80%), porque me faltó probar el botón de limpiar filtros y la flecha de página anterior. En `App.jsx` (93%) lo único que no probé es cuando el admin inicia sesión y lo manda a `/admin.html`, porque eso cambia `window.location.href` y en la prueba sacaría a Karma de la página.
 
 ## Cosas que no funcionan de verdad
 
-El formulario de contacto, el registro, el cupón de descuento y el pago son de mentira: validan los datos pero no los mandan a ningún lado. El mapa de contacto es de OpenStreetMap, así que necesita internet.
+El formulario de contacto y el cupón de descuento siguen siendo de mentira: validan los datos pero no los mandan a ningún lado. El pago no cobra nada, pero sí crea la orden en el backend y descuenta el stock. El mapa de contacto es de OpenStreetMap, así que necesita internet.

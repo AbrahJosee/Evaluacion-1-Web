@@ -5,11 +5,17 @@ import 'bootstrap/dist/css/bootstrap.min.css';
 import 'bootstrap-icons/font/bootstrap-icons.min.css';
 import './index.css';
 import App from './App';
+import { SesionProvider } from './sesion';
+import { CatalogoProvider } from './catalogo';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter>
-      <App />
+      <SesionProvider>
+        <CatalogoProvider>
+          <App />
+        </CatalogoProvider>
+      </SesionProvider>
     </BrowserRouter>
   </React.StrictMode>,
 );

@@ -19,6 +19,9 @@ import DetalleBlog from './components/DetalleBlog';
 import Carrito from './components/Carrito';
 import Login from './components/Login';
 import Registro from './components/Registro';
+import MisPedidos from './components/MisPedidos';
+import { useCatalogo } from './contextos';
+import { RutaPrivada } from './sesion';
 import './App.css';
 
 const CLAVE_CARRITO = 'lumina_carrito';
@@ -45,8 +48,10 @@ export default function App() {
   const [carrito, setCarrito] = useState(leerCarrito);
   const [categoria, setCategoria] = useState('');
   const [toast, setToast] = useState({ texto: '', visible: false });
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const { pathname } = location;
   const navigate = useNavigate();
+  const { error: errorCatalogo, recargar } = useCatalogo();
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -90,10 +95,12 @@ export default function App() {
     );
   }
 
+  // Tras iniciar sesión: el cliente vuelve a donde estaba (p. ej. el carrito);
+  // administrador y vendedor van al panel.
   function entrar(usuario) {
     if (usuario.tipoUsuario === 'cliente') {
       avisar(`¡Hola, ${usuario.nombre}!`);
-      navigate('/');
+      navigate(location.state?.desde ?? '/');
     } else {
       window.location.href = '/admin.html';
     }
@@ -103,6 +110,21 @@ export default function App() {
     <>
       <Header unidades={carrito.reduce((total, item) => total + item.cantidad, 0)} />
       <main id="contenido">
+        {errorCatalogo && (
+          <div
+            className="alert alert-danger d-flex flex-wrap justify-content-between align-items-center gap-2 rounded-0 mb-0"
+            role="alert"
+          >
+            {errorCatalogo}
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-danger"
+              onClick={recargar}
+            >
+              Reintentar
+            </button>
+          </div>
+        )}
         <Routes>
           <Route
             path="/"
@@ -133,12 +155,21 @@ export default function App() {
                 carrito={carrito}
                 onCambiar={cambiarCantidad}
                 onAgregar={agregar}
+                onVaciar={() => setCarrito([])}
                 avisar={avisar}
               />
             }
           />
           <Route path="/login" element={<Login onLogin={entrar} />} />
           <Route path="/registro" element={<Registro />} />
+          <Route
+            path="/mis-pedidos"
+            element={
+              <RutaPrivada>
+                <MisPedidos />
+              </RutaPrivada>
+            }
+          />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

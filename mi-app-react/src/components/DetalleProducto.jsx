@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useState } from 'react';
-import productos from '../data/productos.json';
-import categorias from '../data/categorias.json';
+import { useCatalogo } from '../contextos';
+import { Cargando } from '../sesion';
 import { ENVIO_GRATIS, formatCLP } from '../formato';
 import Imagen from './Imagen';
 import ListaProductos from './ListaProductos';
@@ -21,7 +21,10 @@ const GARANTIAS = [
 export default function DetalleProducto({ codigo, onAgregar }) {
   const [cantidad, setCantidad] = useState(1);
   const [pestana, setPestana] = useState('descripcion');
+  const { productos, categorias, cargando } = useCatalogo();
   const producto = productos.find((p) => p.codigo === codigo);
+
+  if (cargando) return <Cargando texto="Cargando producto..." />;
 
   if (!producto) {
     return (

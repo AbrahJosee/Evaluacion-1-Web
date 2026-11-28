@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import categorias from '../data/categorias.json';
+import { useCatalogo } from '../contextos';
 import Logo from './Logo';
 
 const anioActual = new Date().getFullYear();
@@ -12,6 +12,7 @@ const REDES = [
 ];
 
 export default function Footer({ onCategoria, avisar }) {
+  const { categorias } = useCatalogo();
   function suscribir(event) {
     event.preventDefault();
     event.currentTarget.reset();

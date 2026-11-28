@@ -1,13 +1,13 @@
 import { Link } from 'react-router-dom';
 import blogs from '../data/blogs.json';
-import productos from '../data/productos.json';
+import { useCatalogo } from '../contextos';
 import { minutosLectura } from '../formato';
 import Banner from './Banner';
 import Recomendados from './Recomendados';
 
-const inspiracion = productos.filter((p) => p.categoria === 'smart').slice(0, 3);
-
 export default function DetalleBlog({ id }) {
+  const { productos } = useCatalogo();
+  const inspiracion = productos.filter((p) => p.categoria === 'smart').slice(0, 3);
   const blog = blogs.find((b) => b.id === id);
 
   if (!blog) {

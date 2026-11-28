@@ -1,15 +1,12 @@
 import { useState } from 'react';
-import productos from '../data/productos.json';
-import categorias from '../data/categorias.json';
+import { useCatalogo } from '../contextos';
 import { ENVIO_GRATIS, contiene, formatCLP } from '../formato';
 import Banner from './Banner';
 import ListaProductos from './ListaProductos';
+import { Cargando } from '../sesion';
 import './Catalogo.css';
 
 const PRODUCTOS_POR_PAGINA = 9;
-const FILTROS = [{ id: '', nombre: 'Todos' }, ...categorias];
-const PRECIO_TOPE =
-  Math.ceil(Math.max(...productos.map((p) => p.precio)) / 10000) * 10000;
 const ORDENES = {
   relevancia: null,
   'precio-asc': (a, b) => a.precio - b.precio,
@@ -17,15 +14,23 @@ const ORDENES = {
   nombre: (a, b) => a.nombre.localeCompare(b.nombre, 'es'),
 };
 
-function cantidadEn(id) {
-  return id ? productos.filter((p) => p.categoria === id).length : productos.length;
-}
-
 export default function Catalogo({ categoria, onCategoria, onAgregar }) {
+  const { productos, categorias, cargando } = useCatalogo();
   const [paginaActual, setPaginaActual] = useState(1);
   const [busqueda, setBusqueda] = useState('');
   const [orden, setOrden] = useState('relevancia');
-  const [precioMax, setPrecioMax] = useState(PRECIO_TOPE);
+  // null = sin límite de precio (el tope depende de los productos que llegan del backend).
+  const [precioElegido, setPrecioElegido] = useState(null);
+
+  const FILTROS = [{ id: '', nombre: 'Todos' }, ...categorias];
+  const PRECIO_TOPE =
+    Math.ceil(Math.max(10000, ...productos.map((p) => p.precio)) / 10000) * 10000;
+  const precioMax = precioElegido ?? PRECIO_TOPE;
+  const setPrecioMax = (valor) => setPrecioElegido(valor >= PRECIO_TOPE ? null : valor);
+
+  function cantidadEn(id) {
+    return id ? productos.filter((p) => p.categoria === id).length : productos.length;
+  }
 
   const lista = productos.filter(
     (p) =>
@@ -190,7 +195,9 @@ export default function Catalogo({ categoria, onCategoria, onAgregar }) {
               ))}
             </div>
 
-            {visibles.length === 0 ? (
+            {cargando ? (
+              <Cargando texto="Cargando catálogo..." />
+            ) : visibles.length === 0 ? (
               <div className="card border-0 shadow-sm text-center py-5 text-body-secondary">
                 <i className="bi bi-search display-4 d-block mb-3" aria-hidden="true" />
                 No encontramos productos con esos filtros.

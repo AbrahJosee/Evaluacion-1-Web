@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom';
-import productos from '../data/productos.json';
-import categorias from '../data/categorias.json';
+import { useCatalogo } from '../contextos';
 import { ENVIO_GRATIS, formatCLP } from '../formato';
 import Portada from './Portada';
 import Categorias from './Categorias';
@@ -13,9 +12,12 @@ const BENEFICIOS = [
   ['bi-chat-heart', 'Asesoría de diseño', 'Te ayudamos a elegir'],
 ];
 
-const destacados = categorias.map((c) => productos.find((p) => p.categoria === c.id));
-
 export default function Inicio({ onCategoria, onAgregar }) {
+  const { productos, categorias } = useCatalogo();
+  // Un producto destacado por categoría.
+  const destacados = categorias
+    .map((c) => productos.find((p) => p.categoria === c.id))
+    .filter(Boolean);
   return (
     <>
       <h1 className="visually-hidden">

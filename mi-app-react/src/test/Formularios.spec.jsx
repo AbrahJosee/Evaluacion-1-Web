@@ -1,6 +1,12 @@
 import { render, screen, cleanup, fireEvent, act } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { renderConRouter } from './utils';
+import {
+  esperarApi,
+  reiniciarSesion,
+  renderConRouter,
+  rutasLogin,
+  simularApi,
+} from './utils';
 import Contacto from '../components/Contacto';
 import Login from '../components/Login';
 import Registro from '../components/Registro';
@@ -68,17 +74,23 @@ describe('Formulario de Contacto', () => {
 });
 
 describe('Formulario de Login', () => {
-  afterEach(() => {
-    cleanup();
+  beforeEach(() => {
+    simularApi(rutasLogin());
   });
 
-  it('muestra un error con credenciales incorrectas y no llama a onLogin', () => {
+  afterEach(() => {
+    cleanup();
+    reiniciarSesion();
+  });
+
+  it('muestra un error con credenciales incorrectas y no llama a onLogin', async () => {
     const onLogin = jasmine.createSpy('onLogin');
     renderConRouter(<Login onLogin={onLogin} />);
 
     llenar('login-correo', 'ab.herreraa@duoc.cl');
     llenar('login-password', 'otra123');
     enviar();
+    await esperarApi();
 
     expect(onLogin).not.toHaveBeenCalled();
     expect(screen.getByRole('alert').textContent).toContain(
@@ -86,31 +98,53 @@ describe('Formulario de Login', () => {
     );
   });
 
-  it('llama a onLogin con el usuario y guarda la sesión en sessionStorage', () => {
+  it('envía las credenciales a POST /auth/login y guarda solo el refresh token', async () => {
     const onLogin = jasmine.createSpy('onLogin');
-    const guardar = spyOn(Storage.prototype, 'setItem');
     renderConRouter(<Login onLogin={onLogin} />);
 
     llenar('login-correo', 'ab.herreraa@duoc.cl');
     llenar('login-password', 'admin123');
     enviar();
+    await esperarApi();
 
+    const [url, opciones] = window.fetch.calls.mostRecent().args;
+    expect(url).toMatch(/\/api\/v1\/auth\/login$/);
+    expect(JSON.parse(opciones.body)).toEqual({
+      correo: 'ab.herreraa@duoc.cl',
+      password: 'admin123',
+    });
     expect(onLogin).toHaveBeenCalledWith(
       jasmine.objectContaining({ correo: 'ab.herreraa@duoc.cl' }),
     );
-    expect(guardar).toHaveBeenCalledWith('lumina_usuario', jasmine.any(String));
+    const guardada = JSON.parse(sessionStorage.getItem('lumina_sesion'));
+    expect(guardada.refreshToken).toBe('refresh-1');
+    expect(guardada.accessToken).toBeUndefined();
     expect(screen.getByRole('alert').classList.contains('alert-success')).toBeTrue();
   });
 
-  it('informa cuando el componente padre rechaza el perfil', () => {
+  it('informa cuando el componente padre rechaza el perfil y cierra la sesión', async () => {
     const onLogin = jasmine.createSpy('onLogin').and.returnValue(false);
     renderConRouter(<Login onLogin={onLogin} />);
+
+    llenar('login-correo', 'camila.ibanez@gmail.com');
+    llenar('login-password', 'cliente123');
+    enviar();
+    await esperarApi();
+
+    expect(screen.getByRole('alert').textContent).toContain('no tiene acceso');
+    expect(sessionStorage.getItem('lumina_sesion')).toBeNull();
+  });
+
+  it('avisa si el backend no responde', async () => {
+    window.fetch.and.returnValue(Promise.reject(new TypeError('Failed to fetch')));
+    renderConRouter(<Login onLogin={() => {}} />);
 
     llenar('login-correo', 'ab.herreraa@duoc.cl');
     llenar('login-password', 'admin123');
     enviar();
+    await esperarApi();
 
-    expect(screen.getByRole('alert').textContent).toContain('no tiene acceso');
+    expect(screen.getByRole('alert').textContent).toContain('No se pudo conectar');
   });
 });
 
@@ -147,7 +181,21 @@ describe('Formulario de Registro', () => {
     expect(screen.getByText('Debes aceptar los términos y condiciones.')).toBeTruthy();
   });
 
-  it('con datos válidos confirma y redirige al login tras 1,2 segundos', () => {
+  function llenarValido() {
+    llenar('nombreCompleto', 'María Pérez');
+    llenar('registro-correo', 'maria@gmail.com');
+    llenar('registro-password', 'clave1');
+    llenar('confirmarPassword', 'clave1');
+    llenar('region', 'Biobío');
+    llenar('comuna', 'Concepción');
+    llenar('direccion', 'Los Carrera 123');
+    fireEvent.click(document.getElementById('terminos'));
+  }
+
+  it('con datos válidos crea la cuenta en el backend y redirige al login tras 1,2 segundos', async () => {
+    const api = simularApi({
+      'POST /auth/registro': (body) => [201, { id: 'u9', ...body }],
+    });
     render(
       <MemoryRouter initialEntries={['/registro']}>
         <Routes>
@@ -157,21 +205,41 @@ describe('Formulario de Registro', () => {
       </MemoryRouter>,
     );
 
-    llenar('nombreCompleto', 'María Pérez');
-    llenar('registro-correo', 'maria@gmail.com');
-    llenar('registro-password', 'clave1');
-    llenar('confirmarPassword', 'clave1');
-    llenar('region', 'Biobío');
-    llenar('comuna', 'Concepción');
-    llenar('direccion', 'Los Carrera 123');
-    fireEvent.click(document.getElementById('terminos'));
+    llenarValido();
     enviar();
+    await esperarApi();
 
+    expect(JSON.parse(api.calls.mostRecent().args[1].body)).toEqual({
+      nombre: 'María Pérez',
+      correo: 'maria@gmail.com',
+      password: 'clave1',
+      region: 'Biobío',
+      comuna: 'Concepción',
+      direccion: 'Los Carrera 123',
+    });
     expect(screen.getByRole('alert').classList.contains('alert-success')).toBeTrue();
     expect(screen.queryByText('Pantalla de login')).toBeNull();
 
     act(() => jasmine.clock().tick(1200));
 
     expect(screen.getByText('Pantalla de login')).toBeTruthy();
+  });
+
+  it('muestra el error del backend si el correo ya está registrado', async () => {
+    simularApi({
+      'POST /auth/registro': () => [409, { detail: 'El correo ya está registrado' }],
+    });
+    renderConRouter(<Registro />);
+
+    llenarValido();
+    enviar();
+    await esperarApi();
+
+    expect(screen.getByRole('alert').textContent).toContain(
+      'El correo ya está registrado',
+    );
+    expect(
+      document.getElementById('registro-correo').classList.contains('is-invalid'),
+    ).toBeTrue();
   });
 });

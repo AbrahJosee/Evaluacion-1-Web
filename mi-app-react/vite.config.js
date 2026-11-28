@@ -4,6 +4,10 @@ import { fileURLToPath } from 'node:url';
 
 export default defineConfig({
   plugins: [react()],
+  server: {
+    // Opcional: con VITE_API_URL=/api/v1 el front llama a la API por este proxy (mismo origen).
+    proxy: { '/api': 'http://localhost:8081' },
+  },
   build: {
     rollupOptions: {
       input: {

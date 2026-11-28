@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { registrar as registrarEnApi } from '../api';
 import regiones from '../data/regiones.json';
 import useFormulario from '../useFormulario';
 import { OBLIGATORIO, errorCorreo, esPasswordValida } from '../validaciones';
@@ -26,17 +27,36 @@ function validar(datos) {
 export default function Registro() {
   const [region, setRegion] = useState('');
   const navigate = useNavigate();
-  const { errores, feedback, setFeedback, onBlur, onSubmit } = useFormulario(validar);
+  const { errores, setErrores, feedback, setFeedback, onBlur, onSubmit } =
+    useFormulario(validar);
+  const [enviando, setEnviando] = useState(false);
   const comunas = regiones.find((r) => r.region === region)?.comunas ?? [];
 
-  function registrar() {
-    setFeedback({
-      ok: true,
-      texto: '¡Cuenta creada! Te llevamos al inicio de sesión...',
-    });
-    setTimeout(() => {
-      navigate('/login');
-    }, 1200);
+  // POST /auth/registro: el backend crea la cuenta siempre con perfil cliente.
+  async function registrar(datos) {
+    setEnviando(true);
+    try {
+      await registrarEnApi({
+        nombre: datos.nombreCompleto.trim(),
+        correo: datos.correo.trim(),
+        password: datos.password,
+        region: datos.region,
+        comuna: datos.comuna,
+        direccion: datos.direccion.trim(),
+      });
+      setFeedback({
+        ok: true,
+        texto: '¡Cuenta creada! Te llevamos al inicio de sesión...',
+      });
+      setTimeout(() => {
+        navigate('/login');
+      }, 1200);
+    } catch (error) {
+      if (error.status === 409) setErrores({ correo: error.message });
+      setFeedback({ ok: false, texto: error.message });
+    } finally {
+      setEnviando(false);
+    }
   }
 
   return (
@@ -172,7 +192,11 @@ export default function Registro() {
             </div>
           </div>
 
-          <button type="submit" className="btn btn-primary btn-lg w-100 mt-4">
+          <button
+            type="submit"
+            className="btn btn-primary btn-lg w-100 mt-4"
+            disabled={enviando}
+          >
             Crear cuenta
           </button>
           <p className="text-center small mt-3 mb-0">

@@ -1,51 +1,49 @@
 import { useState } from 'react';
 import Logo from '../components/Logo';
 import Login from '../components/Login';
+import { Cargando } from '../sesion';
+import { useSesion } from '../contextos';
 import Dashboard from './Dashboard';
 import TablaProductos from './TablaProductos';
+import TablaOrdenes from './TablaOrdenes';
+import TablaCategorias from './TablaCategorias';
 import TablaUsuarios from './TablaUsuarios';
-
-const SECCIONES = [
-  { id: 'dashboard', titulo: 'Dashboard', icono: 'bi-speedometer2' },
-  { id: 'productos', titulo: 'Productos', icono: 'bi-box-seam' },
-  { id: 'usuarios', titulo: 'Usuarios', icono: 'bi-people' },
-];
-
-function usuarioGuardado() {
-  try {
-    const usuario = JSON.parse(sessionStorage.getItem('lumina_usuario'));
-    return usuario && usuario.tipoUsuario !== 'cliente' ? usuario : null;
-  } catch {
-    return null;
-  }
-}
+import { ADMIN, seccionesDe } from './secciones';
 
 export default function Admin() {
-  const [usuario, setUsuario] = useState(usuarioGuardado);
-  const [seccion, setSeccion] = useState('dashboard');
+  const { usuario, verificando, cerrarSesion } = useSesion();
+  const [elegida, setElegida] = useState(null);
 
-  function entrar(candidato) {
-    if (candidato.tipoUsuario === 'cliente') return false;
-    setUsuario(candidato);
+  if (verificando) return <Cargando texto="Verificando sesión..." />;
+
+  // Sin sesión, o con sesión de cliente: login del panel (el cliente no tiene acceso).
+  if (!usuario || usuario.tipoUsuario === 'cliente') {
+    return (
+      <>
+        {usuario && (
+          <div className="alert alert-warning text-center rounded-0 mb-0" role="alert">
+            Tu perfil de cliente no tiene acceso al panel.{' '}
+            <a href="/" className="alert-link">
+              Volver a la tienda
+            </a>
+          </div>
+        )}
+        <Login onLogin={(candidato) => candidato.tipoUsuario !== 'cliente'} />
+      </>
+    );
   }
 
-  function cerrarSesion() {
-    sessionStorage.removeItem('lumina_usuario');
-    setUsuario(null);
-  }
+  const permitidas = seccionesDe(usuario.tipoUsuario);
+  const actual = permitidas.find((s) => s.id === elegida) ?? permitidas[0];
+  const esAdmin = usuario.tipoUsuario === ADMIN;
 
-  if (!usuario) {
-    return <Login onLogin={entrar} />;
-  }
-
-  const actual = SECCIONES.find((s) => s.id === seccion);
-  const enlaces = SECCIONES.map((s) => (
+  const enlaces = permitidas.map((s) => (
     <li className="nav-item" key={s.id}>
       <a
         href={`#${s.id}`}
-        className={`nav-link${seccion === s.id ? ' active' : ''}`}
-        aria-current={seccion === s.id ? 'page' : undefined}
-        onClick={() => setSeccion(s.id)}
+        className={`nav-link${actual.id === s.id ? ' active' : ''}`}
+        aria-current={actual.id === s.id ? 'page' : undefined}
+        onClick={() => setElegida(s.id)}
       >
         <i className={`bi ${s.icono} me-2`} aria-hidden="true" />
         {s.titulo}
@@ -101,9 +99,11 @@ export default function Admin() {
         </nav>
 
         <main className="p-3 p-lg-4">
-          {seccion === 'dashboard' && <Dashboard usuario={usuario} onIr={setSeccion} />}
-          {seccion === 'productos' && <TablaProductos />}
-          {seccion === 'usuarios' && <TablaUsuarios />}
+          {actual.id === 'dashboard' && <Dashboard usuario={usuario} onIr={setElegida} />}
+          {actual.id === 'productos' && <TablaProductos editable={esAdmin} />}
+          {actual.id === 'ordenes' && <TablaOrdenes editable={esAdmin} />}
+          {actual.id === 'categorias' && <TablaCategorias />}
+          {actual.id === 'usuarios' && <TablaUsuarios />}
         </main>
       </div>
     </div>

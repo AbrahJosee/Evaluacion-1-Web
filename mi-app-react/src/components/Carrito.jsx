@@ -1,5 +1,8 @@
-import { Link } from 'react-router-dom';
-import productos from '../data/productos.json';
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { api } from '../api';
+import { useCatalogo } from '../contextos';
+import { useSesion } from '../contextos';
 import { ENVIO_GRATIS, formatCLP } from '../formato';
 import Banner from './Banner';
 import Imagen from './Imagen';
@@ -7,7 +10,12 @@ import ListaProductos from './ListaProductos';
 
 const PASOS = ['Carrito', 'Despacho', 'Pago'];
 
-export default function Carrito({ carrito, onCambiar, onAgregar, avisar }) {
+export default function Carrito({ carrito, onCambiar, onAgregar, onVaciar, avisar }) {
+  const { productos, recargar } = useCatalogo();
+  const { usuario } = useSesion();
+  const navigate = useNavigate();
+  const [pagando, setPagando] = useState(false);
+  const [error, setError] = useState('');
   const lineas = carrito
     .map((item) => ({
       ...item,
@@ -23,6 +31,35 @@ export default function Carrito({ carrito, onCambiar, onAgregar, avisar }) {
   const sugeridos = productos
     .filter((p) => !carrito.some((item) => item.codigo === p.codigo))
     .slice(0, 4);
+
+  // El frontend manda solo código y cantidad; el backend valida el stock, lo descuenta
+  // y calcula el total con los precios de la base de datos.
+  async function pagar() {
+    if (!usuario) {
+      avisar('Inicia sesión para completar tu compra');
+      navigate('/login', { state: { desde: '/carrito' } });
+      return;
+    }
+    setPagando(true);
+    setError('');
+    try {
+      const orden = await api('/ordenes', {
+        method: 'POST',
+        auth: true,
+        body: lineas.map(({ codigo, cantidad }) => ({ codigo, cantidad })),
+      });
+      onVaciar();
+      recargar();
+      avisar('¡Gracias por tu compra!');
+      navigate('/mis-pedidos', { state: { nueva: orden.id } });
+    } catch (e) {
+      setError(e.message);
+      // Si el problema fue el stock, se refresca para mostrar las unidades reales.
+      if (e.status === 409) recargar();
+    } finally {
+      setPagando(false);
+    }
+  }
 
   return (
     <>
@@ -191,13 +228,26 @@ export default function Carrito({ carrito, onCambiar, onAgregar, avisar }) {
                       Aplicar
                     </button>
                   </div>
+                  {error && (
+                    <div className="alert alert-danger small py-2" role="alert">
+                      {error}
+                    </div>
+                  )}
                   <button
                     className="btn btn-primary btn-lg w-100"
                     type="button"
-                    onClick={() => avisar('Pago simulado: ¡gracias por tu compra!')}
+                    disabled={pagando}
+                    onClick={pagar}
                   >
-                    <i className="bi bi-lock me-2" aria-hidden="true" />
-                    Pagar
+                    {pagando ? (
+                      <span
+                        className="spinner-border spinner-border-sm me-2"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <i className="bi bi-lock me-2" aria-hidden="true" />
+                    )}
+                    {usuario ? 'Pagar' : 'Inicia sesión para pagar'}
                   </button>
                   <p className="text-center small text-body-secondary mt-3 mb-0">
                     <i className="bi bi-shield-lock me-1" aria-hidden="true" />

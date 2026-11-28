@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom';
-import productos from '../data/productos.json';
-import categorias from '../data/categorias.json';
+import { useCatalogo } from '../contextos';
 import Banner from './Banner';
 import Imagen from './Imagen';
 
@@ -8,13 +7,6 @@ const VALORES = [
   'Piezas seleccionadas por diseñadores de interiores',
   'Eficiencia energética en toda la iluminación',
   'Instalación simple y acompañamiento postventa',
-];
-
-const CIFRAS = [
-  ['+1.200', 'clientes felices'],
-  [productos.length, 'productos curados'],
-  [categorias.length, 'categorías'],
-  ['12', 'meses de garantía'],
 ];
 
 const HISTORIA = [
@@ -57,6 +49,13 @@ const EQUIPO = [
 ];
 
 export default function Nosotros() {
+  const { productos, categorias } = useCatalogo();
+  const CIFRAS = [
+    ['+1.200', 'clientes felices'],
+    [productos.length, 'productos curados'],
+    [categorias.length, 'categorías'],
+    ['12', 'meses de garantía'],
+  ];
   return (
     <>
       <Banner

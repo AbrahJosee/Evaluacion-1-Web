@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { useSesion } from '../contextos';
 import { ENVIO_GRATIS, formatCLP } from '../formato';
 import Logo from './Logo';
 
@@ -14,6 +15,7 @@ const ENLACES = [
 export default function Header({ unidades }) {
   const [abierto, setAbierto] = useState(false);
   const { pathname } = useLocation();
+  const { usuario, tieneRol, cerrarSesion } = useSesion();
 
   function esActivo(enlace) {
     return (
@@ -77,15 +79,41 @@ export default function Header({ unidades }) {
                 </li>
               ))}
             </ul>
-            <div className="d-flex gap-2 py-3 py-lg-0 me-lg-3">
-              <Link to="/login" className="btn btn-outline-dark btn-sm">
-                <i className="bi bi-person me-1" aria-hidden="true" />
-                Ingresar
-              </Link>
-              <Link to="/registro" className="btn btn-primary btn-sm">
-                Registrarse
-              </Link>
-            </div>
+            {usuario ? (
+              // Con sesión: saludo, pedidos y, solo para administrador o vendedor, el panel.
+              <div className="d-flex flex-wrap align-items-center gap-2 py-3 py-lg-0 me-lg-3">
+                <span className="small text-body-secondary me-1">
+                  <i className="bi bi-person-circle me-1" aria-hidden="true" />
+                  Hola, {usuario.nombre}
+                </span>
+                <Link to="/mis-pedidos" className="btn btn-outline-dark btn-sm">
+                  Mis pedidos
+                </Link>
+                {tieneRol('administrador', 'vendedor') && (
+                  <a href="/admin.html" className="btn btn-dark btn-sm">
+                    <i className="bi bi-speedometer2 me-1" aria-hidden="true" />
+                    Panel
+                  </a>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-link btn-sm"
+                  onClick={cerrarSesion}
+                >
+                  Salir
+                </button>
+              </div>
+            ) : (
+              <div className="d-flex gap-2 py-3 py-lg-0 me-lg-3">
+                <Link to="/login" className="btn btn-outline-dark btn-sm">
+                  <i className="bi bi-person me-1" aria-hidden="true" />
+                  Ingresar
+                </Link>
+                <Link to="/registro" className="btn btn-primary btn-sm">
+                  Registrarse
+                </Link>
+              </div>
+            )}
           </div>
         </div>
       </nav>

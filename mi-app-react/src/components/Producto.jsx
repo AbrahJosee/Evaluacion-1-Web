@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import categorias from '../data/categorias.json';
+import { nombreCategoria as buscarCategoria, useCatalogo } from '../contextos';
 import { formatCLP } from '../formato';
 import Imagen from './Imagen';
 import './Producto.css';
@@ -14,7 +14,8 @@ export default function Producto({
   stockCritico,
   onAgregar,
 }) {
-  const nombreCategoria = categorias.find((c) => c.id === categoria)?.nombre ?? categoria;
+  const { categorias } = useCatalogo();
+  const nombreCategoria = buscarCategoria(categorias, categoria);
   const enlace = `/producto/${codigo}`;
 
   return (

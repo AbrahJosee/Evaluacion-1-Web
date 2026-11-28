@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom';
-import categorias from '../data/categorias.json';
-import productos from '../data/productos.json';
+import { useCatalogo } from '../contextos';
 import Imagen from './Imagen';
 
 export default function Categorias({ onCategoria }) {
+  const { productos, categorias } = useCatalogo();
   return (
     <div className="row row-cols-2 row-cols-md-4 g-3">
       {categorias.map((c) => {
